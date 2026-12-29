@@ -33,7 +33,7 @@ It has been tested on Windows 11 with a `02CC` dongle. The `06BE` dongle is an e
 It is a headphones symbol when the headset is on, and a speaker otherwise. It may be behind the `^` arrow near the clock. Right-click it to:
 
 - **When the headset is off, use:** choose which speakers to switch to. Until you choose, it uses your PC's own speakers.
-- **Turn the headset off when idle:** the headset turns itself off after it has been idle for a while (20 minutes on the headset this was tested with). Choose 10, 20 or 30 minutes, or **Never**. The menu shows the headset's current setting once the headset is on. Your choice is sent to the headset straight away, or the next time it is on, and again each time it turns on. Until you choose, the app never changes it.
+- **Turn the headset off when idle:** the headset turns itself off after it has been idle for a while (20 minutes on the headset this was tested with). Choose 10, 20 or 30 minutes, 1, 2 or 4 hours, or **Never**. HyperX's own app stops at 30 minutes. The headset accepts and stores the longer times, but nobody has yet waited that long to confirm it actually stays on. The menu shows the headset's current setting once the headset is on. Your choice is sent to the headset straight away, or the next time it is on, and again each time it turns on. Until you choose, the app never changes it.
 - **Start with Windows:** off until you tick it. If you move the program later, run it from the new place and tick this again.
 - **Open log:** see what the app has done.
 

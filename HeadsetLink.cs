@@ -128,7 +128,12 @@ namespace HyperXAudioSwitch
             report[0] == AnswerReport && report[3] == ReadAccess && report[5] == AutoOffQuestion ? (report[6] << 8) | report[7] : (int?)null;
 
         public static string DescribeAutoOff(int seconds) =>
-            seconds == AutoOffNever ? "never" : seconds % 60 == 0 ? seconds / 60 + " minutes" : seconds + " seconds";
+            seconds == AutoOffNever ? "never"
+            : seconds % 3600 == 0 ? Count(seconds / 3600, "hour")
+            : seconds % 60 == 0 ? Count(seconds / 60, "minute")
+            : Count(seconds, "second");
+
+        private static string Count(int number, string unit) => number + " " + unit + (number == 1 ? "" : "s");
 
         /// <summary>True = headset on, false = headset off, null = the report is about something else.</summary>
         public static bool? ReadLinkState(byte[] report)

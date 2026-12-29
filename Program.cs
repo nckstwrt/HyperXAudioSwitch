@@ -203,13 +203,14 @@ namespace HyperXAudioSwitch
 
         private ToolStripMenuItem AutoOffMenu()
         {
-            int[] choices = { 600, 1200, 1800, HeadsetLink.AutoOffNever };
+            // HyperX's own app stops at 30 minutes. The headset stores longer delays (tested up to 18 hours).
+            int[] choices = { 600, 1200, 1800, 3600, 7200, 14400, HeadsetLink.AutoOffNever };
             int read = switcher.HeadsetAutoOff, chosen = Settings.AutoOffSeconds;
             int shown = chosen >= 0 ? chosen : read;
             var item = new ToolStripMenuItem("Turn the headset off when idle");
             foreach (int seconds in choices)
             {
-                string text = seconds == HeadsetLink.AutoOffNever ? "Never" : "After " + seconds / 60 + " minutes";
+                string text = seconds == HeadsetLink.AutoOffNever ? "Never" : "After " + HeadsetLink.DescribeAutoOff(seconds);
                 item.DropDownItems.Add(new ToolStripMenuItem(text, null, (s, e) => ChooseAutoOff(seconds)) { Checked = seconds == shown });
             }
             if (shown >= 0 && Array.IndexOf(choices, shown) < 0)
