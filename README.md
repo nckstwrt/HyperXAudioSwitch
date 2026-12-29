@@ -26,18 +26,20 @@ It has been tested on Windows 11 with a `02CC` dongle. The `06BE` dongle is an e
 - **While the headset is off:** if something makes the headset the default output again, the app moves it back to the speakers within about 5 seconds.
 - **Microphone:** not changed.
 - **Apps with their own output:** an app you have set to a particular output in the Windows volume mixer stays on that output.
+- **The headset's own power-off timer:** left alone unless you choose a setting in the tray menu (see below).
 
 ## The tray icon
 
 It is a headphones symbol when the headset is on, and a speaker otherwise. It may be behind the `^` arrow near the clock. Right-click it to:
 
 - **When the headset is off, use:** choose which speakers to switch to. Until you choose, it uses your PC's own speakers.
+- **Turn the headset off when idle:** the headset turns itself off after it has been idle for a while (20 minutes on the headset this was tested with). Choose 10, 20 or 30 minutes, or **Never**. The menu shows the headset's current setting once the headset is on. Your choice is sent to the headset straight away, or the next time it is on, and again each time it turns on. Until you choose, the app never changes it.
 - **Start with Windows:** off until you tick it. If you move the program later, run it from the new place and tick this again.
 - **Open log:** see what the app has done.
 
 ## Removing it
 
-Untick **Start with Windows**, choose **Exit**, and delete the program. Its log and speaker choice are in `%LOCALAPPDATA%\HyperXAudioSwitch`, which you can delete too.
+Untick **Start with Windows**, choose **Exit**, and delete the program. Its log and your choices are in `%LOCALAPPDATA%\HyperXAudioSwitch`, which you can delete too.
 
 ## Building it
 
@@ -58,8 +60,13 @@ The dongle has a command channel that takes 64-byte HID reports:
 | Question: is the headset connected? | `0C 02 03 01 00 02` |
 | Answer | `0C 02 03 01 00 02 nn`, where `nn` is `02` for on and `00` for off |
 | Sent by the dongle when the headset turns on or off | `0D 02 03 00 0C nn`, where `nn` is `01` for on and `00` for off |
+| Question: when does the headset turn itself off? | `0C 02 03 01 00 4B` |
+| Answer | `0C 02 03 01 00 4B hh ll`: the delay in seconds, high byte first |
+| Set when the headset turns itself off | `0C 02 03 00 00 4A hh ll`: the delay in seconds; `7A C0` is what HyperX's own app sends for "never" |
 
-The app reacts to the dongle's own messages and also asks every 5 seconds as a backup. It only asks questions and never changes a setting on the headset. It makes no network connections.
+The app reacts to the dongle's own messages and also asks every 5 seconds as a backup. The dongle answers the on/off question itself; the power-off questions go over the air to the headset, which answers in anything from 35 ms to just over 2 seconds. The only thing the app ever changes on the headset is the power-off timer, and only once you have chosen a setting. It makes no network connections.
+
+"Never" sends the same value HyperX's own app does, and the headset stores it as sent. That value is also what 8 hours 44 minutes would be in seconds. Whether the headset treats it as truly never, or switches off after that long, hasn't been tested.
 
 ## Credits
 

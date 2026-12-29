@@ -60,7 +60,7 @@ namespace HyperXAudioSwitch
         }
     }
 
-    /// <summary>The chosen speakers, and whether the program starts with Windows.</summary>
+    /// <summary>The chosen speakers, the chosen auto power-off, and whether the program starts with Windows.</summary>
     internal static class Settings
     {
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -77,6 +77,20 @@ namespace HyperXAudioSwitch
             {
                 speakersId = value;
                 File.WriteAllText(filePath, value);
+            }
+        }
+
+        private static readonly string autoOffPath = DataFolder.PathOf("autooff.txt");
+        private static volatile int autoOffSeconds = File.Exists(autoOffPath) && int.TryParse(File.ReadAllText(autoOffPath).Trim(), out int s) ? s : -1;
+
+        /// <summary>The auto power-off delay to keep the headset at, in seconds; -1 = never chosen, so never changed.</summary>
+        public static int AutoOffSeconds
+        {
+            get => autoOffSeconds;
+            set
+            {
+                autoOffSeconds = value;
+                File.WriteAllText(autoOffPath, value.ToString());
             }
         }
 
@@ -178,12 +192,47 @@ namespace HyperXAudioSwitch
                 });
             }
             menu.Items.Add(choose);
+            menu.Items.Add(AutoOffMenu());
 
             bool startup = Settings.StartWithWindows;
             menu.Items.Add(new ToolStripMenuItem("Start with Windows", null, (s, e) => Settings.StartWithWindows = !startup) { Checked = startup });
             menu.Items.Add(new ToolStripMenuItem("Open log", null, (s, e) => Process.Start("notepad.exe", "\"" + Log.FilePath + "\"")));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Exit", null, (s, e) => ExitThread()));
+        }
+
+        private ToolStripMenuItem AutoOffMenu()
+        {
+            int[] choices = { 600, 1200, 1800, HeadsetLink.AutoOffNever };
+            int read = switcher.HeadsetAutoOff, chosen = Settings.AutoOffSeconds;
+            int shown = chosen >= 0 ? chosen : read;
+            var item = new ToolStripMenuItem("Turn the headset off when idle");
+            foreach (int seconds in choices)
+            {
+                string text = seconds == HeadsetLink.AutoOffNever ? "Never" : "After " + seconds / 60 + " minutes";
+                item.DropDownItems.Add(new ToolStripMenuItem(text, null, (s, e) => ChooseAutoOff(seconds)) { Checked = seconds == shown });
+            }
+            if (shown >= 0 && Array.IndexOf(choices, shown) < 0)
+                item.DropDownItems.Add(new ToolStripMenuItem("After " + HeadsetLink.DescribeAutoOff(shown) + " (set elsewhere)") { Checked = true, Enabled = false });
+
+            string note = null;
+            if (switcher.State != HeadsetState.On && (read < 0 || chosen >= 0 && chosen != read))
+                note = chosen >= 0 ? "Applies when the headset is next on" : "Shows the headset's setting once it is on";
+            else if (switcher.State == HeadsetState.On && read < 0)
+                note = "Reading the headset's setting...";
+            if (note != null)
+            {
+                item.DropDownItems.Add(new ToolStripSeparator());
+                item.DropDownItems.Add(new ToolStripMenuItem(note) { Enabled = false });
+            }
+            return item;
+        }
+
+        private void ChooseAutoOff(int seconds)
+        {
+            Settings.AutoOffSeconds = seconds;
+            Log.Write("Auto power-off chosen: " + HeadsetLink.DescribeAutoOff(seconds));
+            switcher.AutoOffChosen();
         }
 
         private void Choose(string id, string previousId)

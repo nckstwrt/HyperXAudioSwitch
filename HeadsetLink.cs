@@ -19,6 +19,12 @@ namespace HyperXAudioSwitch
     ///   notice   0D .. .. .. 0C nn          sent by the dongle itself on a change: nn = 01 on, 00 off
     ///
     /// The dongle answers this question itself, so asking sends nothing over the air to the headset.
+    ///
+    /// The headset's auto power-off delay, in seconds (big-endian), which only the headset itself answers:
+    ///
+    ///   ask      0C 02 03 01 00 4B
+    ///   answer   0C 02 03 01 00 4B hh ll
+    ///   set      0C 02 03 00 00 4A hh ll    7AC0 is what HyperX's NGENUITY sends for "never"
     /// </summary>
     internal sealed class HeadsetLink : IDisposable
     {
@@ -27,8 +33,15 @@ namespace HyperXAudioSwitch
         private const int ReportSize = 64;
         private const byte AnswerReport = 0x0C;
         private const byte NoticeReport = 0x0D;
+        private const byte ReadAccess = 0x01;
+        private const byte WriteAccess = 0x00;
         private const byte LinkQuestion = 0x02;
         private const byte LinkNotice = 0x0C;
+        private const byte AutoOffQuestion = 0x4B;
+        private const byte AutoOffSetting = 0x4A;
+
+        /// <summary>What HyperX's own app sends for "never".</summary>
+        public const int AutoOffNever = 0x7AC0;
 
         private readonly FileStream stream;
         private readonly byte[] buffer = new byte[ReportSize];
@@ -70,14 +83,30 @@ namespace HyperXAudioSwitch
         }
 
         /// <summary>Asks whether a headset is linked. The answer arrives through <see cref="Take"/>.</summary>
-        public void Ask()
+        public void Ask() => Send(Request(ReadAccess, LinkQuestion));
+
+        /// <summary>Asks the headset for its auto power-off delay. The answer arrives through <see cref="Take"/>.</summary>
+        public void AskAutoOff() => Send(Request(ReadAccess, AutoOffQuestion));
+
+        /// <summary>Sets the headset's auto power-off delay, in seconds.</summary>
+        public void SetAutoOff(int seconds) => Send(AutoOffRequest(seconds));
+
+        public static byte[] AutoOffRequest(int seconds) => Request(WriteAccess, AutoOffSetting, (byte)(seconds >> 8), (byte)seconds);
+
+        public static byte[] Request(byte access, byte opcode, params byte[] values)
         {
             var report = new byte[ReportSize];
             report[0] = AnswerReport;
             report[1] = 0x02;
             report[2] = 0x03;
-            report[3] = 0x01;
-            report[5] = LinkQuestion;
+            report[3] = access;
+            report[5] = opcode;
+            values.CopyTo(report, 6);
+            return report;
+        }
+
+        private void Send(byte[] report)
+        {
             if (!stream.WriteAsync(report, 0, report.Length).Wait(2000))
                 throw new IOException("The dongle did not accept a request");
         }
@@ -94,10 +123,17 @@ namespace HyperXAudioSwitch
 
         public static bool IsNotice(byte[] report) => report[0] == NoticeReport;
 
+        /// <summary>The headset's auto power-off delay in seconds, or null when the report is about something else.</summary>
+        public static int? ReadAutoOff(byte[] report) =>
+            report[0] == AnswerReport && report[3] == ReadAccess && report[5] == AutoOffQuestion ? (report[6] << 8) | report[7] : (int?)null;
+
+        public static string DescribeAutoOff(int seconds) =>
+            seconds == AutoOffNever ? "never" : seconds % 60 == 0 ? seconds / 60 + " minutes" : seconds + " seconds";
+
         /// <summary>True = headset on, false = headset off, null = the report is about something else.</summary>
         public static bool? ReadLinkState(byte[] report)
         {
-            if (report[0] == AnswerReport && report[3] == 0x01 && report[5] == LinkQuestion)
+            if (report[0] == AnswerReport && report[3] == ReadAccess && report[5] == LinkQuestion)
                 return report[6] == 0x02;
             if (report[0] == NoticeReport && report[4] == LinkNotice)
                 return report[5] == 0x01;
